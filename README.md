@@ -62,6 +62,21 @@ users never need a Developer ID identity):
 links `~/.local/bin/spaceman`, and opens the app. Set `SPACEMAN_CODESIGN_IDENTITY` if multiple
 signing identities are installed.
 
+To build `target/Spaceman.app` locally with a free Apple Development identity instead of a
+Developer ID, opt in explicitly and pass the identity:
+
+```sh
+SPACEMAN_LOCAL_DEVELOPMENT_SIGNING=1 \
+SPACEMAN_CODESIGN_IDENTITY="Apple Development: Your Name (TEAMID)" \
+./scripts/build-app.sh
+```
+
+This mode only accepts `Apple Development:` identities and uses the same hardened runtime, secure
+timestamp, nesting order, and `anomaly.spaceman` bundle identifier. It is never used by the release
+workflow and cannot be combined with `SPACEMAN_RELEASE_UNSIGNED=1` or release stamping. Local
+Apple Development builds are not notarized and cannot be distributed as releases; free accounts do
+not have a Developer ID or notarization access.
+
 ## Quickstart
 
 On a fresh install without Accessibility access, Spaceman opens its setup tour so you can grant

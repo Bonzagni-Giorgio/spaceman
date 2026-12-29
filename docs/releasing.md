@@ -91,6 +91,12 @@ SPACEMAN_CODESIGN_IDENTITY="Developer ID Application: Example (TEAMID)" ./script
 codesign --verify --deep --strict target/Spaceman.app
 ```
 
+For local development only, `SPACEMAN_LOCAL_DEVELOPMENT_SIGNING=1` with an
+`Apple Development: ...` identity in `SPACEMAN_CODESIGN_IDENTITY` builds and signs
+`target/Spaceman.app` without a Developer ID (see [Development](development.md)). This mode is
+opt-in, rejects non-Apple-Development identities, cannot be combined with release stamping or
+`SPACEMAN_RELEASE_UNSIGNED=1`, and never produces a notarized release artifact.
+
 ## Release Rules
 
 1. Release from a clean, reviewed commit after `scripts/check` and isolated live harnesses pass

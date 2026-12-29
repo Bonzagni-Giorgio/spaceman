@@ -1,6 +1,9 @@
 #!/bin/sh
 # Builds target/Spaceman.app and signs it with a Developer ID identity
 # (SPACEMAN_CODESIGN_IDENTITY, or the first one in the keychain).
+# SPACEMAN_LOCAL_DEVELOPMENT_SIGNING=1 opts into local Apple Development
+# signing instead: SPACEMAN_CODESIGN_IDENTITY must name an "Apple Development:"
+# identity. It cannot be combined with a release build or unsigned mode.
 # SPACEMAN_RELEASE_UNSIGNED=1 skips signing: the Release workflow's build job
 # makes the bundle that way and its sign job signs it (.github/release/).
 # With it, SPACEMAN_RELEASE_CHANNEL (stable or dev) and SPACEMAN_RELEASE_VERSION
@@ -14,6 +17,7 @@ icon_output="$root/target/AppIcon.assets"
 icon_info="$root/target/AppIcon-info.plist"
 identity=${SPACEMAN_CODESIGN_IDENTITY:-}
 unsigned=${SPACEMAN_RELEASE_UNSIGNED:-}
+local_development=${SPACEMAN_LOCAL_DEVELOPMENT_SIGNING:-}
 deployment_target=$(/usr/bin/plutil -extract LSMinimumSystemVersion raw "$root/app/Info.plist")
 sdk_version=$(/usr/bin/xcrun --sdk macosx --show-sdk-version)
 cargo_bin=${CARGO:-}
@@ -36,23 +40,63 @@ case "$unsigned" in
     exit 1
     ;;
 esac
-if [ -z "$unsigned" ]; then
-  if [ -z "$identity" ]; then
-    identity=$(security find-identity -v -p codesigning \
-      | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' \
-      | head -1)
-  fi
-  if [ -z "$identity" ]; then
-    echo "No Developer ID Application identity found; set SPACEMAN_CODESIGN_IDENTITY." >&2
+case "$local_development" in
+  ''|1) ;;
+  *)
+    echo "SPACEMAN_LOCAL_DEVELOPMENT_SIGNING must be 1 or unset, not '$local_development'." >&2
     exit 1
-  fi
-  case "$identity" in
-    "Developer ID Application:"*) ;;
-    *)
-      echo "SPACEMAN_CODESIGN_IDENTITY must be a Developer ID Application identity, not '$identity'." >&2
+    ;;
+esac
+if [ -n "$unsigned" ] && [ -n "$local_development" ]; then
+  echo "SPACEMAN_LOCAL_DEVELOPMENT_SIGNING cannot be combined with SPACEMAN_RELEASE_UNSIGNED=1." >&2
+  exit 1
+fi
+if [ -n "$local_development" ] &&
+  { [ -n "${SPACEMAN_RELEASE_CHANNEL:-}" ] || [ -n "${SPACEMAN_RELEASE_VERSION:-}" ] ||
+    [ -n "${SPACEMAN_RELEASE_BUILD:-}" ]; }; then
+  echo "SPACEMAN_LOCAL_DEVELOPMENT_SIGNING cannot be used for a release build." >&2
+  exit 1
+fi
+if [ -z "$unsigned" ]; then
+  if [ -n "$local_development" ]; then
+    if [ -z "$identity" ]; then
+      echo "SPACEMAN_LOCAL_DEVELOPMENT_SIGNING=1 requires SPACEMAN_CODESIGN_IDENTITY to name an Apple Development identity." >&2
       exit 1
-      ;;
-  esac
+    fi
+    case "$identity" in
+      "Apple Development: "*)
+        developer_name=${identity#"Apple Development: "}
+        case "$developer_name" in
+          *[![:space:]]*) ;;
+          *)
+            echo "SPACEMAN_CODESIGN_IDENTITY must be an Apple Development identity, not '$identity'." >&2
+            exit 1
+            ;;
+        esac
+        ;;
+      *)
+        echo "SPACEMAN_LOCAL_DEVELOPMENT_SIGNING=1 requires an Apple Development identity, not '$identity'." >&2
+        exit 1
+        ;;
+    esac
+  else
+    if [ -z "$identity" ]; then
+      identity=$(security find-identity -v -p codesigning \
+        | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' \
+        | head -1)
+    fi
+    if [ -z "$identity" ]; then
+      echo "No Developer ID Application identity found; set SPACEMAN_CODESIGN_IDENTITY." >&2
+      exit 1
+    fi
+    case "$identity" in
+      "Developer ID Application:"*) ;;
+      *)
+        echo "SPACEMAN_CODESIGN_IDENTITY must be a Developer ID Application identity, not '$identity'." >&2
+        exit 1
+        ;;
+    esac
+  fi
 fi
 
 release_channel=${SPACEMAN_RELEASE_CHANNEL:-}

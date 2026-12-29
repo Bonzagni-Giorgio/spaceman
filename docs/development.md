@@ -15,6 +15,21 @@ Each install restores parked windows (up to 60 s, aborting the swap on timeout),
 SECS` waits for keyboard and mouse idle first; LaunchAgent `anomaly.spaceman.updater`
 (`scripts/spaceman-updater`, installed via `scripts/install-updater`) uses it to follow `dev`.
 
+By default source builds require a `Developer ID Application` identity. For local development with
+a free Apple account, opt in to Apple Development signing with the exact identity:
+
+```sh
+SPACEMAN_LOCAL_DEVELOPMENT_SIGNING=1 \
+SPACEMAN_CODESIGN_IDENTITY="Apple Development: Your Name (TEAMID)" \
+./scripts/build-app.sh
+```
+
+Only `Apple Development:` identities are accepted in this mode. It keeps hardened runtime, secure
+timestamp, inside-out signing, and the `anomaly.spaceman` bundle identifier, and cannot be combined
+with `SPACEMAN_RELEASE_UNSIGNED=1` or release stamping. The same environment works with
+`scripts/dev`/`scripts/install-app.sh` if you intend to replace the installed app; local builds are
+not notarized release artifacts.
+
 ## Verify
 
 ```sh
