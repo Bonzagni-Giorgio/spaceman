@@ -24,6 +24,9 @@ pub struct Shortcuts {
     pub bindings: Vec<Binding>,
     /// Register the Scratchpad Lab's shortcuts. Set from `[labs] scratchpad`, not this table.
     pub scratchpad: bool,
+    /// Register the Circular workspace steps Lab's shortcuts. Set from
+    /// `[labs] circular_workspace_steps`, not this table.
+    pub circular_workspace_steps: bool,
 }
 
 impl Default for Shortcuts {
@@ -34,6 +37,7 @@ impl Default for Shortcuts {
             option_click_keep_visible: true,
             bindings: Vec::new(),
             scratchpad: false,
+            circular_workspace_steps: false,
         }
     }
 }
@@ -73,6 +77,7 @@ impl Shortcuts {
         self.defaults != other.defaults
             || self.modifier != other.modifier
             || self.scratchpad != other.scratchpad
+            || self.circular_workspace_steps != other.circular_workspace_steps
             || meaning(self) != meaning(other)
     }
 
@@ -344,9 +349,9 @@ pub enum Command {
     Switch(WorkspaceId),
     Move(WorkspaceId),
     MoveFollow(WorkspaceId),
-    /// Show the next or previous workspace of the focused display (the Workspace Steps Lab).
+    /// Show the next or previous workspace of the focused display.
     SwitchStep(WorkspaceStep),
-    /// Send the focused window one workspace along its display (the Workspace Steps Lab).
+    /// Send the focused window one workspace along its display.
     MoveStep(WorkspaceStep),
     MoveStepFollow(WorkspaceStep),
     /// Send the focused window's active tab to a workspace (`move-tab`).
@@ -440,6 +445,7 @@ impl RawShortcuts {
             option_click_keep_visible: self.option_click_keep_visible,
             bindings,
             scratchpad: false,
+            circular_workspace_steps: false,
         })
     }
 }
@@ -946,6 +952,11 @@ mod tests {
             ..base.clone()
         };
         assert!(base.differs_from(&scratchpad));
+        let circular = Shortcuts {
+            circular_workspace_steps: true,
+            ..base.clone()
+        };
+        assert!(base.differs_from(&circular));
         let keep_visible_off = Shortcuts {
             option_click_keep_visible: false,
             ..base.clone()

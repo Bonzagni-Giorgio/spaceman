@@ -447,6 +447,22 @@ fn parses_labs_with_the_scratchpad_off_by_default() {
 }
 
 #[test]
+fn parses_labs_with_circular_workspace_steps_off_by_default() {
+    for source in ["version = 1", "version = 1\n[labs]\n"] {
+        let config = Config::parse(source).unwrap();
+        assert!(!config.labs().circular_workspace_steps);
+        assert!(!config.shortcuts().circular_workspace_steps);
+    }
+    assert!(!Config::default().labs().circular_workspace_steps);
+    let config = Config::parse("version = 1\n[labs]\ncircular_workspace_steps = true\n").unwrap();
+    assert!(config.labs().circular_workspace_steps);
+    assert!(
+        config.shortcuts().circular_workspace_steps,
+        "the Lab's shortcuts follow its switch"
+    );
+}
+
+#[test]
 fn parses_config_with_all_eleven_retired_labs_without_error() {
     let source = "version = 1\n[labs]\n        portrait_edge_rows = true\n        physical_displays = true\n        recent_focus = true\n        swipe_switch = true\n        empty_workspace_focus = true\n        float_follows_display = true\n        workspace_steps = true\n        four_finger_swipe = true\n        single_window_height = true\n        route_all_windows = true\n        menu_bar_icon_style = true\n";
     let config = Config::parse(source).unwrap();

@@ -42,6 +42,14 @@ fn swipe_scrub_copy(_: Modifiers) -> String {
     "Glides across workspaces in the HUD while swiping; switches on lift".to_owned()
 }
 
+fn circular_workspace_steps_copy(modifier: Modifiers) -> String {
+    format!(
+        "Steps between occupied workspaces with {}Q and {}Q, wrapping",
+        modifier.keycaps().concat(),
+        chord_with_shift(modifier)
+    )
+}
+
 fn activity_copy(_: Modifiers) -> String {
     "Adds the Activity pane to the sidebar for logs and diagnostics".to_owned()
 }
@@ -95,6 +103,11 @@ const GROUPS: [(&str, &str, &[Lab]); 4] = [
                 LabFeature::SwipeScrub,
                 "Interactive swipe picker",
                 swipe_scrub_copy,
+            ),
+            (
+                LabFeature::CircularWorkspaceSteps,
+                "Circular workspace steps",
+                circular_workspace_steps_copy,
             ),
         ],
     ),
@@ -170,6 +183,10 @@ mod tests {
         assert_eq!(slug(LabFeature::FocusFollowsMouse), "focus-follows-mouse");
         assert_eq!(slug(LabFeature::WindowOverlay), "window-overlay");
         assert_eq!(slug(LabFeature::CommandTab), "command-tab");
+        assert_eq!(
+            slug(LabFeature::CircularWorkspaceSteps),
+            "circular-workspace-steps"
+        );
 
         // Dynamic modifier copy follows Control-Option instead of hard-coding Option.
         let ctrl_opt = Modifiers {
@@ -179,6 +196,9 @@ mod tests {
             command: false,
         };
         assert!(window_overlay_copy(ctrl_opt).contains("⌃⌥⇧"));
+        let circular = circular_workspace_steps_copy(ctrl_opt);
+        assert!(circular.contains("⌃⌥Q"), "{circular}");
+        assert!(circular.contains("⌃⌥⇧Q"), "{circular}");
         // Scratchpad chords stay fixed at Option+\ / Option+Shift+\ under any base modifier.
         assert!(scratchpad_copy(ctrl_opt).contains("⌥⇧\\"));
         assert!(scratchpad_copy(ctrl_opt).contains("⌥\\"));

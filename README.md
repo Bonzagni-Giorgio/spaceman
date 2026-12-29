@@ -84,7 +84,10 @@ Accessibility permission and global shortcuts are available, automatic tiling st
 | `⌥⇧F` · `⌥⇧Space` | Toggle workspace Fullscreen Layout · float or retile the focused window |
 | 3-finger swipe left/right | Step to the next or previous occupied workspace on the display under the pointer |
 
-Every shortcut can be rebound in Settings › Shortcuts (`⌘,`) or `[shortcuts]` in `config.toml`, and
+With `[labs] circular_workspace_steps = true`, `⌥Q` and `⌥⇧Q` (or your base modifier) step to the
+next or previous occupied workspace on the focused display and wrap around at either end; named
+workspace `Q` and `[shortcuts.bindings]` take precedence. Every shortcut can be rebound in
+Settings › Shortcuts (`⌘,`) or `[shortcuts]` in `config.toml`, and
 `Base modifier` moves all built-in shortcuts at once (`⌥`, `⌃⌥`, or `⌃⌥⌘`). Trackpad swipes support
 3 or 4 fingers (`Workspace swipe` in Settings › Shortcuts) and follow macOS Natural scrolling; set
 macOS's "Swipe between full-screen applications" to the other finger count or off so both do not

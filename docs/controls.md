@@ -141,6 +141,22 @@ queued `move-tab` calls serialize across that 800 ms window so rapid sends from 
 cleanly. Bind a chord in [`[shortcuts.bindings]`](configuration.md#shortcuts), such as
 `"ctrl+alt+shift+2" = "move-tab 2"`.
 
+## Circular Workspace Steps (Lab)
+
+With `[labs] circular_workspace_steps = true` ([Configuration › Labs](configuration.md#labs)),
+Spaceman registers two workspace-step shortcuts and wraps `switch next|prev` around the focused
+display's occupied workspaces in `settings.workspace_order`:
+
+| Keys | Action |
+| --- | --- |
+| `modifier+Q` (`Option+Q` by default) | Step to the next occupied workspace on the focused display, wrapping from the last to the first |
+| `modifier+Shift+Q` (`Option+Shift+Q` by default) | Step to the previous occupied workspace on the focused display, wrapping from the first to the last |
+
+Only occupied workspaces on the focused display are stops: empty workspaces are skipped, the
+other displays keep their active workspaces, and with fewer than two occupied workspaces a step
+does nothing. `move next|prev` still stops at either end. An enabled named workspace `Q` or a
+`[shortcuts.bindings]` chord takes precedence over the Lab's `Q` shortcuts.
+
 ## Scratchpad (Lab)
 
 With `[labs] scratchpad = true` ([Configuration › Labs](configuration.md#labs)), Spaceman registers
@@ -247,7 +263,7 @@ links `~/.local/bin/spaceman`, and direct ZIP installs bundle
 | `spaceman ctl status` | Print `mode`, `busy`, `active_workspaces`, and `last_error` JSON |
 | `spaceman ctl debug` | Print title-free displays, tiles, floats, directional `targets`, and `parking_exempt` JSON |
 | `spaceman ctl settings` | Print agent-only Settings state JSON |
-| `spaceman ctl switch WORKSPACE\|next\|prev` | Switch to workspace `1`–`10` / enabled `A`–`Z` (repeats cycle tiles), or step along the display |
+| `spaceman ctl switch WORKSPACE\|next\|prev` | Switch to workspace `1`–`10` / enabled `A`–`Z` (repeats cycle tiles), or step along the display (`next`/`prev` wrap when `[labs] circular_workspace_steps = true`) |
 | `spaceman ctl switch-target WORKSPACE [--window ID \| --slot ID]` | Switch to `WORKSPACE` and focus one exact window or slot without repeat cycling; with `per_display_workspaces = true`, `1`–`10` means the focused display's workspace, or the display whose workspace of that number holds the window or slot |
 | `spaceman ctl back-and-forth` | Focus the previously focused workspace (`Option+Tab`) |
 | `spaceman ctl move-workspace [next\|prev\|DISPLAY]` | Move the focused workspace to another display (default `next`) |
@@ -299,7 +315,8 @@ feature, or Lab:
 - `spaceman://settings[/<pane>[/<focus>]]`: `general`, `layout`, `rules`, `workspaces`,
   `shortcuts`, `activity` (falls back to `general` while `[labs] activity = false`), or `labs`
 - `spaceman://labs[/<slug>]`: `scratchpad`, `activity`, `focus-follows-mouse`, `window-overlay`,
-  `command-tab`, `swipe-scrub`, `focus-border`, or `dim-inactive-displays`
+  `command-tab`, `swipe-scrub`, `circular-workspace-steps`, `focus-border`, or
+  `dim-inactive-displays`
 - `spaceman://features/<slug>`: feature jump such as `workspaces`, `rules`, `shortcuts`, `gaps`,
   `hud`, `menu-bar-icon`, `mouse-follows-focus`, or `single-window-height`
 

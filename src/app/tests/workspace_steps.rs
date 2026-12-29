@@ -85,7 +85,7 @@ fn move_sends_the_focused_window_to_the_next_workspace_even_when_it_is_empty() {
 }
 
 /// A tile on Workspace 6 and a float on 8, both on the secondary display, which shows 6.
-fn side_display_runtime(focused: bool) -> WorkspaceRuntime<FakeBackend> {
+fn side_display_runtime(focused: bool, config: Config) -> WorkspaceRuntime<FakeBackend> {
     let tiled = window(20);
     let eight = WorkspaceId::new(8).unwrap();
     let mut backend = FakeBackend {
@@ -95,7 +95,7 @@ fn side_display_runtime(focused: bool) -> WorkspaceRuntime<FakeBackend> {
     };
     backend.frames.insert(tiled.clone(), frame(1050));
     backend.frames.insert(window(21), frame(1100));
-    let mut runtime = runtime_with_config(backend, Config::default());
+    let mut runtime = runtime_with_config(backend, config);
     bind(&mut runtime, WorkspaceId::SIX, &tiled);
     runtime.workspaces.own_floating(window(21), eight);
     runtime
@@ -104,7 +104,7 @@ fn side_display_runtime(focused: bool) -> WorkspaceRuntime<FakeBackend> {
 #[test]
 fn switch_steps_on_the_side_display_that_has_focus() {
     let eight = WorkspaceId::new(8).unwrap();
-    let mut runtime = side_display_runtime(true);
+    let mut runtime = side_display_runtime(true, Config::default());
     let mut press = |step| {
         runtime
             .step_workspace(step, outputs(), &AtomicBool::new(false))
@@ -123,7 +123,7 @@ fn switch_steps_on_the_side_display_that_has_focus() {
 #[test]
 fn with_no_window_focused_switch_steps_the_display_switched_to_last_and_move_refuses() {
     let eight = WorkspaceId::new(8).unwrap();
-    let mut runtime = side_display_runtime(false);
+    let mut runtime = side_display_runtime(false, Config::default());
     runtime.record_focused_workspace(WorkspaceId::SIX);
 
     let refused = runtime.move_focused_step(
@@ -216,6 +216,142 @@ fn switch_follows_the_workspace_order_and_named_workspaces() {
     assert_eq!(press(WorkspaceStep::Next), named('Q'));
     assert_eq!(press(WorkspaceStep::Next), named('Q'));
     assert_eq!(press(WorkspaceStep::Prev), named('W'));
+}
+
+const CIRCULAR: &str = "version = 1\n[labs]\ncircular_workspace_steps = true\n";
+
+#[test]
+fn circular_workspace_steps_wrap_forward_and_backward_skipping_empty_workspaces() {
+    let mut runtime = stepping_runtime(Config::parse(CIRCULAR).unwrap(), false);
+    let mut press = |step| {
+        runtime
+            .step_workspace(step, outputs(), &AtomicBool::new(false))
+            .unwrap()
+            .active
+    };
+    assert_eq!(
+        press(WorkspaceStep::Next),
+        [WorkspaceId::THREE, WorkspaceId::SIX]
+    );
+    assert_eq!(
+        press(WorkspaceStep::Next),
+        [WorkspaceId::ONE, WorkspaceId::SIX],
+        "next wraps from the last occupied workspace to the first"
+    );
+    assert_eq!(
+        press(WorkspaceStep::Prev),
+        [WorkspaceId::THREE, WorkspaceId::SIX],
+        "prev wraps from the first occupied workspace to the last"
+    );
+    assert_eq!(
+        press(WorkspaceStep::Prev),
+        [WorkspaceId::ONE, WorkspaceId::SIX]
+    );
+}
+
+#[test]
+fn circular_workspace_steps_do_nothing_with_fewer_than_two_occupied_workspaces() {
+    let one = runtime_with_config(FakeBackend::default(), Config::parse(CIRCULAR).unwrap());
+    let mut one = one;
+    bind(&mut one, WorkspaceId::ONE, &window(10));
+    let mut press_one = |step| {
+        one.step_workspace(step, outputs(), &AtomicBool::new(false))
+            .unwrap()
+            .active
+    };
+    assert_eq!(
+        press_one(WorkspaceStep::Next),
+        [WorkspaceId::ONE, WorkspaceId::SIX]
+    );
+    assert_eq!(
+        press_one(WorkspaceStep::Prev),
+        [WorkspaceId::ONE, WorkspaceId::SIX]
+    );
+
+    let mut empty = runtime_with_config(FakeBackend::default(), Config::parse(CIRCULAR).unwrap());
+    let mut press_empty = |step| {
+        empty
+            .step_workspace(step, outputs(), &AtomicBool::new(false))
+            .unwrap()
+            .active
+    };
+    assert_eq!(
+        press_empty(WorkspaceStep::Next),
+        [WorkspaceId::ONE, WorkspaceId::SIX]
+    );
+    assert_eq!(
+        press_empty(WorkspaceStep::Prev),
+        [WorkspaceId::ONE, WorkspaceId::SIX]
+    );
+}
+
+#[test]
+fn circular_workspace_steps_stay_on_the_focused_display() {
+    let eight = WorkspaceId::new(8).unwrap();
+    let mut runtime = side_display_runtime(true, Config::parse(CIRCULAR).unwrap());
+    let mut press = |step| {
+        runtime
+            .step_workspace(step, outputs(), &AtomicBool::new(false))
+            .unwrap()
+            .active
+    };
+    assert_eq!(press(WorkspaceStep::Next), [WorkspaceId::ONE, eight]);
+    assert_eq!(
+        press(WorkspaceStep::Next),
+        [WorkspaceId::ONE, WorkspaceId::SIX],
+        "wraps on the side display without touching the main display"
+    );
+    assert_eq!(press(WorkspaceStep::Prev), [WorkspaceId::ONE, eight]);
+}
+
+#[test]
+fn circular_workspace_steps_follow_the_workspace_order_and_move_still_stops() {
+    let named = |letter| WorkspaceId::named(letter).unwrap();
+    let config = Config::parse(&format!(
+        "{ORDERED}\n[labs]\ncircular_workspace_steps = true\n"
+    ))
+    .unwrap();
+    let mut runtime = runtime_with_config(FakeBackend::default(), config);
+    for (id, workspace) in [(10, WorkspaceId::ONE), (11, named('Q')), (12, named('W'))] {
+        let window = window(id);
+        runtime.backend.frames.insert(window.clone(), frame(50));
+        bind(&mut runtime, workspace, &window);
+    }
+    let mut press = |step| {
+        runtime
+            .step_workspace(step, outputs(), &AtomicBool::new(false))
+            .unwrap()
+            .active[0]
+    };
+    assert_eq!(press(WorkspaceStep::Next), named('W'));
+    assert_eq!(press(WorkspaceStep::Next), named('Q'));
+    assert_eq!(press(WorkspaceStep::Next), WorkspaceId::ONE);
+    assert_eq!(press(WorkspaceStep::Prev), named('Q'));
+    assert_eq!(press(WorkspaceStep::Prev), named('W'));
+    assert_eq!(press(WorkspaceStep::Prev), WorkspaceId::ONE);
+
+    let moved = window(20);
+    let mut backend = FakeBackend {
+        focused: Some(moved.clone()),
+        observation: Some(observation(&moved, frame(50))),
+        ..FakeBackend::default()
+    };
+    backend.frames.insert(moved.clone(), frame(50));
+    let mut runtime = runtime_with_config(backend, Config::parse(CIRCULAR).unwrap());
+    bind(&mut runtime, WorkspaceId::ONE, &moved);
+    runtime
+        .move_focused_step(
+            WorkspaceStep::Prev,
+            false,
+            outputs(),
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+    assert_eq!(
+        runtime.workspaces.workspace_of(&moved),
+        Some(WorkspaceId::ONE),
+        "move still stops at the first workspace"
+    );
 }
 
 #[test]

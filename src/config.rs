@@ -412,6 +412,7 @@ impl Config {
         }
         let mut shortcuts = raw.shortcuts.parse()?;
         shortcuts.scratchpad = raw.labs.scratchpad;
+        shortcuts.circular_workspace_steps = raw.labs.circular_workspace_steps;
         Ok(Self {
             settings: AppSettings {
                 hud: raw.settings.hud,

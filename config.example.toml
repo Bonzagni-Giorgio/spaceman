@@ -163,6 +163,9 @@ monitor = "main"
 # swipe_scrub = true turns trackpad workspace swipes into an interactive Workspace
 # HUD picker: glide across multiple workspaces (or back to cancel) while fingers
 # stay down, and commit one workspace switch when you lift.
+# circular_workspace_steps = true makes switch next|prev wrap around the focused
+# display's occupied workspaces, adding modifier+Q (Option+Q by default) for next
+# and modifier+Shift+Q for previous; empty workspaces stay skipped.
 #
 # [labs]
 # scratchpad = false
@@ -171,5 +174,6 @@ monitor = "main"
 # window_overlay = false
 # command_tab = false
 # swipe_scrub = false
+# circular_workspace_steps = false
 # focus_border = false
 # dim_inactive_displays = false

@@ -667,6 +667,40 @@ fn workspace_steps_stop_at_either_end_of_the_list() {
 }
 
 #[test]
+fn circular_workspace_steps_wrap_at_both_ends_and_need_two_workspaces() {
+    let id = |number| WorkspaceId::new(number).unwrap();
+    let listed = [id(1), id(3), id(5)];
+    assert_eq!(
+        WorkspaceStep::Next.wrapping_target(&listed, id(1)),
+        Some(id(3))
+    );
+    assert_eq!(
+        WorkspaceStep::Next.wrapping_target(&listed, id(3)),
+        Some(id(5))
+    );
+    assert_eq!(
+        WorkspaceStep::Next.wrapping_target(&listed, id(5)),
+        Some(id(1))
+    );
+    assert_eq!(
+        WorkspaceStep::Prev.wrapping_target(&listed, id(5)),
+        Some(id(3))
+    );
+    assert_eq!(
+        WorkspaceStep::Prev.wrapping_target(&listed, id(1)),
+        Some(id(5))
+    );
+    assert_eq!(WorkspaceStep::Next.wrapping_target(&listed, id(2)), None);
+
+    let single = [id(1)];
+    assert_eq!(WorkspaceStep::Next.wrapping_target(&single, id(1)), None);
+    assert_eq!(WorkspaceStep::Prev.wrapping_target(&single, id(1)), None);
+
+    let empty: [WorkspaceId; 0] = [];
+    assert_eq!(WorkspaceStep::Next.wrapping_target(&empty, id(1)), None);
+}
+
+#[test]
 fn pinned_floats_do_not_place_their_app_on_a_workspace() {
     let pinned = window(40);
     let mut workspaces = Workspaces::default();

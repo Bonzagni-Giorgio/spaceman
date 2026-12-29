@@ -201,19 +201,35 @@ pub fn occupant(
             .into(),
         ));
     }
+    if shortcuts.defaults {
+        // Enabled named workspaces take precedence over built-in letter shortcuts when they overlap.
+        if let Some(workspace) = named_workspace_for_key(named_workspaces, chord.key) {
+            if chord.modifiers == shortcuts.modifier {
+                return Some(Occupant::Other(format!("Switch to workspace {workspace}")));
+            }
+            if chord.modifiers == shortcuts.modifier.with_shift() {
+                return Some(Occupant::Other(format!(
+                    "Move window to workspace {workspace}"
+                )));
+            }
+        }
+    }
+    if shortcuts.circular_workspace_steps
+        && chord.key == Key::Character('q')
+        && (chord.modifiers == shortcuts.modifier
+            || chord.modifiers == shortcuts.modifier.with_shift())
+    {
+        return Some(Occupant::Other(
+            if chord.modifiers == shortcuts.modifier.with_shift() {
+                "Step to the previous occupied workspace on display"
+            } else {
+                "Step to the next occupied workspace on display"
+            }
+            .into(),
+        ));
+    }
     if !shortcuts.defaults {
         return None;
-    }
-    // Enabled named workspaces take precedence over built-in letter shortcuts when they overlap.
-    if let Some(workspace) = named_workspace_for_key(named_workspaces, chord.key) {
-        if chord.modifiers == shortcuts.modifier {
-            return Some(Occupant::Other(format!("Switch to workspace {workspace}")));
-        }
-        if chord.modifiers == shortcuts.modifier.with_shift() {
-            return Some(Occupant::Other(format!(
-                "Move window to workspace {workspace}"
-            )));
-        }
     }
     if let Some(action) =
         all().find(|action| action.default_chord(shortcuts.modifier) == Some(chord))
@@ -346,6 +362,34 @@ mod tests {
             "Show or hide the scratchpad"
         );
         assert_eq!(occupant(&defaults, &[], chord("alt+\\")), None);
+
+        let circular = Shortcuts {
+            circular_workspace_steps: true,
+            ..Shortcuts::default()
+        };
+        assert_eq!(
+            occupant(&circular, &[], chord("alt+q")).unwrap().title(),
+            "Step to the next occupied workspace on display"
+        );
+        assert_eq!(
+            occupant(&circular, &[], chord("alt+shift+q"))
+                .unwrap()
+                .title(),
+            "Step to the previous occupied workspace on display"
+        );
+        assert_eq!(occupant(&defaults, &[], chord("alt+q")), None);
+        // An enabled named workspace Q wins over the Lab's built-in Q shortcuts.
+        let q = [WorkspaceId::named('Q').unwrap()];
+        assert_eq!(
+            occupant(&circular, &q, chord("alt+q")).unwrap().title(),
+            "Switch to workspace Q"
+        );
+        assert_eq!(
+            occupant(&circular, &q, chord("alt+shift+q"))
+                .unwrap()
+                .title(),
+            "Move window to workspace Q"
+        );
     }
 
     #[test]

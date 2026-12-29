@@ -192,6 +192,9 @@ define_labs! {
         /// Trackpad workspace swipes glide the Workspace HUD's marker across workspaces while
         /// fingers stay down and commit one workspace switch on release (#831).
         SwipeScrub => swipe_scrub ("swipe_scrub"),
+        /// Wrap `switch next|prev` around the focused display's occupied workspaces, with the
+        /// base modifier+Q and base modifier+Shift+Q shortcuts.
+        CircularWorkspaceSteps => circular_workspace_steps ("circular_workspace_steps"),
         /// Highlight ring around the focused window (#886).
         FocusBorder => focus_border ("focus_border"),
         /// Subtle dark wash over inactive displays when multiple displays are connected (#886).
@@ -273,6 +276,22 @@ mod tests {
     }
 
     #[test]
+    fn circular_workspace_steps_is_off_by_default_and_round_trips() {
+        assert!(!LabsConfig::default().circular_workspace_steps);
+        let labs: LabsConfig = toml::from_str("circular_workspace_steps = true").unwrap();
+        assert!(labs.enabled(LabFeature::CircularWorkspaceSteps));
+        let written = toml::to_string(&labs).unwrap();
+        assert!(
+            written.contains("circular_workspace_steps = true"),
+            "{written}"
+        );
+        assert_eq!(
+            LabFeature::parse("circular_workspace_steps"),
+            Some(LabFeature::CircularWorkspaceSteps)
+        );
+    }
+
+    #[test]
     fn retired_labs_deserialize_to_default_and_round_trip_cleanly() {
         assert_eq!(
             toml::from_str::<LabsConfig>("physical_displays = true\n").unwrap(),
@@ -319,7 +338,12 @@ activity = true
             "route_all_windows",
             "menu_bar_icon_style",
         ] {
-            assert!(!written.contains(retired), "{retired} in {written}");
+            assert!(
+                !written
+                    .lines()
+                    .any(|line| line.trim_start().starts_with(&format!("{retired} ="))),
+                "{retired} in {written}"
+            );
             assert_eq!(LabFeature::parse(retired), None);
         }
     }

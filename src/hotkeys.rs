@@ -12,7 +12,7 @@ pub(crate) use command_tab::CommandTabKeys;
 pub(crate) use table::HotkeyTable;
 
 use crate::{
-    Direction, DisplayTarget, ResizeDirection, WorkspaceId,
+    Direction, DisplayTarget, ResizeDirection, WorkspaceId, WorkspaceStep,
     app::{Action, WorkerAction},
     keyboard_layout::{
         LayoutFingerprint, LayoutSnapshot, LogicalKey, OPTION_LAYER_PUNCTUATION, SemanticKey,
@@ -136,7 +136,12 @@ impl HotkeyPlan {
         shortcuts: &Shortcuts,
         layout: &LayoutSnapshot,
     ) -> Result<Self, String> {
-        let mut plan = PlanBuilder::new(layout, 18 + enabled.len() * 2 + shortcuts.bindings.len());
+        let mut plan = PlanBuilder::new(
+            layout,
+            18 + enabled.len() * 2
+                + shortcuts.bindings.len()
+                + usize::from(shortcuts.circular_workspace_steps) * 2,
+        );
         // `[shortcuts]` bindings claim their chords first, so a built-in shortcut on the same
         // chord quietly gives way instead of colliding.
         let named = enabled
@@ -166,6 +171,9 @@ impl HotkeyPlan {
         }
         if shortcuts.scratchpad {
             push_scratchpad(&mut plan);
+        }
+        if shortcuts.circular_workspace_steps {
+            push_circular_workspace_steps(&mut plan, carbon_modifiers(shortcuts.modifier));
         }
 
         if plan.registrations.is_empty() {
@@ -317,6 +325,31 @@ fn push_scratchpad(plan: &mut PlanBuilder<'_>) {
             LogicalKey::Character('\\'),
             modifiers,
             WorkerAction::Scratchpad(command),
+            description,
+        );
+    }
+}
+
+/// The Circular workspace steps Lab's shortcuts, planned only while
+/// `[labs] circular_workspace_steps` is on. `base+Q` steps forward and `base+Shift+Q` backward.
+/// Named workspace `Q` and user bindings claim their chords first in `HotkeyPlan::from_layout`.
+fn push_circular_workspace_steps(plan: &mut PlanBuilder<'_>, base: u32) {
+    for (modifiers, step, description) in [
+        (
+            base,
+            WorkspaceStep::Next,
+            "switch to next occupied workspace on display",
+        ),
+        (
+            base | SHIFT_KEY,
+            WorkspaceStep::Prev,
+            "switch to previous occupied workspace on display",
+        ),
+    ] {
+        plan.push_optional(
+            LogicalKey::Character('q'),
+            modifiers,
+            WorkerAction::StepWorkspace(step),
             description,
         );
     }
@@ -490,6 +523,29 @@ impl<'a> PlanBuilder<'a> {
         action: WorkerAction,
         description: impl Into<String>,
     ) {
+        self.push_inner(key, modifiers, action, description, false);
+    }
+
+    /// Pushes a shortcut that may quietly yield a chord another built-in or named workspace
+    /// already claimed, while still warning when the layout cannot map its key.
+    fn push_optional(
+        &mut self,
+        key: LogicalKey,
+        modifiers: u32,
+        action: WorkerAction,
+        description: impl Into<String>,
+    ) {
+        self.push_inner(key, modifiers, action, description, true);
+    }
+
+    fn push_inner(
+        &mut self,
+        key: LogicalKey,
+        modifiers: u32,
+        action: WorkerAction,
+        description: impl Into<String>,
+        optional: bool,
+    ) {
         if self.unbound.contains(&(key, modifiers)) {
             return;
         }
@@ -535,9 +591,11 @@ impl<'a> PlanBuilder<'a> {
             ));
             return;
         }
-        self.warnings.push(format!(
-            "skipped {description}: every key it can use is already taken"
-        ));
+        if !optional {
+            self.warnings.push(format!(
+                "skipped {description}: every key it can use is already taken"
+            ));
+        }
     }
 
     /// The punctuation `chord` types when it is plain Option (with or without Shift) and the
@@ -732,6 +790,7 @@ mod tests {
                 (66, '-', false, false),
                 (67, '=', false, false),
                 (68, '`', false, false),
+                (12, 'q', false, false),
             ],
             vec![],
         )
@@ -845,6 +904,86 @@ mod tests {
             ]
         );
         assert_eq!(on.registrations.len(), off.registrations.len() + 2);
+    }
+
+    #[test]
+    fn circular_workspace_steps_shortcuts_register_only_while_the_lab_is_on() {
+        let enabled = WorkspaceId::numbered().collect::<Vec<_>>();
+        let layout = layout();
+        let steps = |plan: &HotkeyPlan| {
+            plan.registrations
+                .iter()
+                .filter_map(|registration| match registration.action {
+                    WorkerAction::StepWorkspace(step) => {
+                        Some((registration.key_code, registration.modifiers, step))
+                    }
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+
+        let off = HotkeyPlan::from_layout(&enabled, &Shortcuts::default(), &layout).unwrap();
+        assert!(steps(&off).is_empty());
+
+        let shortcuts = Shortcuts {
+            circular_workspace_steps: true,
+            ..Shortcuts::default()
+        };
+        let on = HotkeyPlan::from_layout(&enabled, &shortcuts, &layout).unwrap();
+        assert_eq!(
+            steps(&on),
+            vec![
+                (12, OPTION_KEY, WorkspaceStep::Next),
+                (12, OPTION_KEY | SHIFT_KEY, WorkspaceStep::Prev),
+            ]
+        );
+        assert_eq!(on.registrations.len(), off.registrations.len() + 2);
+        assert!(on.warnings.is_empty(), "{:?}", on.warnings);
+    }
+
+    #[test]
+    fn circular_workspace_steps_yield_to_named_workspace_q_and_user_bindings() {
+        let layout = layout();
+        let q = WorkspaceId::named('Q').unwrap();
+        let circular = Shortcuts {
+            circular_workspace_steps: true,
+            ..Shortcuts::default()
+        };
+        let plan = HotkeyPlan::from_layout(&[q], &circular, &layout).unwrap();
+        assert_eq!(
+            action(&plan, "switch to next occupied workspace on display"),
+            None
+        );
+        assert_eq!(
+            action(&plan, "switch to previous occupied workspace on display"),
+            None
+        );
+        assert_eq!(
+            action(&plan, "switch workspace Q"),
+            Some(&WorkerAction::SwitchWorkspace(q))
+        );
+        assert!(plan.warnings.is_empty(), "{:?}", plan.warnings);
+
+        let bound = shortcuts(true, "\"alt+q\" = \"layout\"\n\"alt+shift+q\" = \"float\"");
+        let bound = Shortcuts {
+            circular_workspace_steps: true,
+            ..bound
+        };
+        let enabled = WorkspaceId::numbered().collect::<Vec<_>>();
+        let plan = HotkeyPlan::from_layout(&enabled, &bound, &layout).unwrap();
+        assert_eq!(
+            action(&plan, "switch to next occupied workspace on display"),
+            None
+        );
+        assert_eq!(
+            action(&plan, "switch to previous occupied workspace on display"),
+            None
+        );
+        assert_eq!(
+            action(&plan, "toggle layout"),
+            Some(&WorkerAction::ToggleLayout)
+        );
+        assert!(plan.warnings.is_empty(), "{:?}", plan.warnings);
     }
 
     #[test]

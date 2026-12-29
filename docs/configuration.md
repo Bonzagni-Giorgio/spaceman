@@ -290,7 +290,7 @@ glyph and label; the menu still lists every display), or `"off"` (no menu-bar it
 `[labs]` gates experimental features, all `false` by default. With all switches off, no extra
 shortcuts register and behavior is unchanged. Unknown keys are config errors, though retired Lab
 booleans from earlier releases remain accepted on read so upgrades never break existing files.
-Settings › Labs groups the eight switches under `Focus`, `Window tools`, `Switching`, and `Diagnostics`, and
+Settings › Labs groups the nine switches under `Focus`, `Window tools`, `Switching`, and `Diagnostics`, and
 `spaceman config set|get|reset labs.<key>` edits them from Terminal:
 
 ```toml
@@ -301,6 +301,7 @@ focus_follows_mouse = false # focus the tile the pointer comes to rest on
 window_overlay = false      # hold modifier+Shift for an action card on the pointed window
 command_tab = false         # cross-workspace ⌘Tab Desk Switcher with crash watchdog
 swipe_scrub = false         # finger-tracked Workspace HUD swipe picker
+circular_workspace_steps = false # wrap switch next|prev and its modifier+Q shortcuts
 focus_border = false        # highlight ring around the focused window
 dim_inactive_displays = false # subtle dark wash over inactive displays
 ```
@@ -329,6 +330,11 @@ dim_inactive_displays = false # subtle dark wash over inactive displays
 - `swipe_scrub`: turns horizontal trackpad workspace swipes into a finger-tracked Workspace HUD
   picker that previews across workspaces and commits one switch on release (see
   [Controls](controls.md)).
+- `circular_workspace_steps`: wraps `switch next|prev` and its `modifier+Q` / `modifier+Shift+Q`
+  shortcuts around the focused display's occupied workspaces, skipping empty ones and keeping
+  `settings.workspace_order`; with fewer than two occupied workspaces nothing changes, and
+  `move next|prev` still stops at the ends. Named workspace `Q` and `[shortcuts.bindings]` claim
+  its chords first (see [Controls › Circular Workspace Steps](controls.md#circular-workspace-steps-lab)).
 
 ## Remembered Placements
 

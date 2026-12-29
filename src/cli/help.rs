@@ -191,6 +191,7 @@ pub(crate) fn config_help(executable: &str) -> String {
         "  labs.window_overlay         true | false  Hold Option+Shift for a card on the window under the pointer",
         "  labs.command_tab            true | false  Command+Tab switches windows across workspaces",
         "  labs.swipe_scrub            true | false  Interactive finger-tracked swipe picker in the HUD",
+        "  labs.circular_workspace_steps  true | false  Wrap switch next|prev across occupied workspaces (modifier+Q / modifier+Shift+Q)",
         "  labs.focus_border           true | false  Highlight ring around the focused window",
         "  labs.dim_inactive_displays  true | false  Subtle dark wash over inactive displays",
         "",

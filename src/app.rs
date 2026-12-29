@@ -315,12 +315,13 @@ pub(crate) enum WorkerAction {
     /// A trackpad swipe and its finger count, stepping through the occupied
     /// workspaces of the display under the pointer.
     Swipe(Swipe, Fingers, (i32, i32)),
-    /// The Workspace Steps Lab's `switch next|prev`: the swipe's step, on the focused display.
+    /// `switch next|prev`: the swipe's step on the focused display, wrapping when
+    /// `[labs] circular_workspace_steps` is on.
     StepWorkspace(crate::WorkspaceStep),
     MoveFocused(WorkspaceId),
     MoveFocusedFollow(WorkspaceId),
-    /// The Workspace Steps Lab's `move next|prev [--follow]`: the focused window one step
-    /// along every enabled workspace of its display.
+    /// `move next|prev [--follow]`: the focused window one step along every enabled
+    /// workspace of its display.
     MoveFocusedStep {
         step: crate::WorkspaceStep,
         follow: bool,

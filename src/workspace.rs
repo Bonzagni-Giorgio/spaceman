@@ -32,7 +32,8 @@ pub enum DisplayTarget {
 }
 
 /// One step along a display's workspaces, in `settings.workspace_order`: `switch next|prev`
-/// and `move next|prev` (the Workspace Steps Lab). Steps stop at either end.
+/// and `move next|prev`. Steps stop at either end unless `[labs] circular_workspace_steps`
+/// wraps `switch next|prev` around the occupied workspaces.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WorkspaceStep {
     Next,
@@ -69,6 +70,28 @@ impl WorkspaceStep {
                 .checked_sub(1)
                 .and_then(|index| ordered.get(index).copied()),
         }
+    }
+
+    /// The workspace one step from `current` in `ordered`, wrapping at either end. `None` when
+    /// `current` is not listed or is the only workspace listed.
+    #[must_use]
+    pub fn wrapping_target(
+        self,
+        ordered: &[WorkspaceId],
+        current: WorkspaceId,
+    ) -> Option<WorkspaceId> {
+        if ordered.len() < 2 {
+            return None;
+        }
+        let index = ordered.iter().position(|workspace| *workspace == current)?;
+        let target = match self {
+            Self::Next => (index + 1) % ordered.len(),
+            Self::Prev => (index + ordered.len() - 1) % ordered.len(),
+        };
+        ordered
+            .get(target)
+            .copied()
+            .filter(|workspace| *workspace != current)
     }
 }
 

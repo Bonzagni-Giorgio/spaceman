@@ -1,13 +1,17 @@
 //! Workspace steps: `switch next|prev` shows the next or previous workspace of the
-//! focused display, taking the same stops as a swipe; `move next|prev [--follow]` sends the
-//! focused window one step along every enabled workspace of its display. Both stop at the ends.
+//! focused display, taking the same stops as a swipe unless `[labs]
+//! circular_workspace_steps` wraps it around the occupied workspaces; `move next|prev
+//! [--follow]` sends the focused window one step along every enabled workspace of its
+//! display. Move stops at the ends.
 
 use super::*;
 use crate::WorkspaceStep;
 
 impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
     /// Shows the visible workspace's neighbor among the focused display's visible and occupied
-    /// workspaces, in `settings.workspace_order`. Nothing happens past either end.
+    /// workspaces, in `settings.workspace_order`. Nothing happens past either end unless
+    /// `[labs] circular_workspace_steps` is on, when it wraps and does nothing with fewer than
+    /// two occupied workspaces.
     pub(in crate::app) fn step_workspace(
         &mut self,
         step: WorkspaceStep,
@@ -19,7 +23,12 @@ impl<B: WorkspaceBackend> WorkspaceRuntime<B> {
         // visible window focused, the workspace switched to last.
         let shown = self.focused_visible_workspace(&visible, &outputs)?.0;
         let listed = self.listed_workspaces(&shown.display_id, Some(shown.workspace), &outputs);
-        match step.target(&listed, shown.workspace) {
+        let target = if self.config.labs().circular_workspace_steps {
+            step.wrapping_target(&listed, shown.workspace)
+        } else {
+            step.target(&listed, shown.workspace)
+        };
+        match target {
             Some(target) => self.switch_with(
                 target,
                 outputs,
